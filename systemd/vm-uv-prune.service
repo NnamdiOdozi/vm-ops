@@ -1,0 +1,12 @@
+# Template: install.sh fills __UV_BIN__. Started monthly by vm-uv-prune.timer.
+# Clears package downloads that no installed environment still uses from root's uv cache, where
+# deploys (setup.sh runs uv with sudo) keep them. Packages still in use stay, so the next
+# deploy does not download everything again.
+[Unit]
+Description=Monthly uv cache prune (root's cache)
+
+[Service]
+Type=oneshot
+ExecStart=__UV_BIN__ cache prune
+Nice=10
+IOSchedulingClass=idle

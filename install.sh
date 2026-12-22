@@ -7,7 +7,7 @@ set -euo pipefail
 INSTALL_DIR="$(cd "$(dirname "$0")" && pwd)"
 ETC_DIR=/etc/vm-ops
 STATE_DIR=/var/lib/vm-ops
-UNITS=(vm-disk-alert.service vm-disk-alert.timer)
+UNITS=(vm-disk-alert.service vm-disk-alert.timer vm-uv-prune.service vm-uv-prune.timer)
 
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo."; exit 1; }
 python3 -c 'import tomllib' || { echo "Needs Python 3.11+ (tomllib)."; exit 1; }
@@ -22,10 +22,37 @@ if ! diff -u "$ETC_DIR/config.toml" "$INSTALL_DIR/config.toml"; then
     echo "or, if you never edited it: sudo cp $INSTALL_DIR/config.toml $ETC_DIR/config.toml"
 fi
 
+# uv as root finds it (setup.sh's installer puts it on root's PATH); the prune runs as root.
+UV_BIN="$(command -v uv || echo /usr/local/bin/uv)"
 for unit in "${UNITS[@]}"; do
-    sed "s|__INSTALL_DIR__|$INSTALL_DIR|g" "$INSTALL_DIR/systemd/$unit" > "/etc/systemd/system/$unit"
+    sed -e "s|__INSTALL_DIR__|$INSTALL_DIR|g" -e "s|__UV_BIN__|$UV_BIN|g" \
+        "$INSTALL_DIR/systemd/$unit" > "/etc/systemd/system/$unit"
 done
 systemctl daemon-reload
+
+# Housekeeping ([housekeeping] in config.toml): a journald drop-in caps the system journal, snap
+# keeps fewer old versions, and a monthly timer prunes root's uv cache. None of it sends email,
+# so it is set up before the SMTP check below.
+setting() { python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb")).get("housekeeping", {}).get(sys.argv[2], ""))' "$ETC_DIR/config.toml" "$1"; }
+JOURNAL_MAX="$(setting journal_max_use)"
+if [ -n "$JOURNAL_MAX" ]; then
+    install -d -m 755 /etc/systemd/journald.conf.d
+    printf '# Written by vm-ops install.sh from [housekeeping] journal_max_use.\n[Journal]\nSystemMaxUse=%s\n' \
+        "$JOURNAL_MAX" > /etc/systemd/journald.conf.d/vm-ops.conf
+    systemctl restart systemd-journald
+    echo "journal: capped at $JOURNAL_MAX (now $(journalctl --disk-usage | grep -o '[0-9.]*[KMG]' | head -1))"
+else
+    echo "WARNING: no [housekeeping] journal_max_use in $ETC_DIR/config.toml (see the difference above)."
+fi
+SNAP_RETAIN="$(setting snap_retain)"
+if [ -n "$SNAP_RETAIN" ] && command -v snap >/dev/null; then
+    snap set system refresh.retain="$SNAP_RETAIN" && echo "snap: keeps $SNAP_RETAIN versions"
+fi
+if [ -x "$UV_BIN" ]; then
+    systemctl enable --now vm-uv-prune.timer && echo "uv: monthly cache prune enabled ($UV_BIN)"
+else
+    echo "uv not found; monthly cache prune not enabled."
+fi
 
 # Machine-wide uv setting ([uv] in config.toml). Added only if /etc/uv/uv.toml has no
 # exclude-newer line yet, so a value set by hand on this machine is never overwritten.

@@ -31,3 +31,9 @@ state_file = "/var/lib/vm-ops/disk_state.json"
 # Machine-wide /etc/uv/uv.toml (install.sh): locking ignores package releases newer than this,
 # so a compromised release is not picked up on day one. Project and user uv settings override it.
 exclude_newer = "3 days"
+
+[housekeeping]
+# Applied by install.sh (2026-12-22, after the disk reached 74% of 37 GB on Hetzner):
+journal_max_use = "500M"      # systemd journal cap; it had grown to 1.7 GB
+snap_retain = 2               # old snap versions kept for rollback (Ubuntu default 3); 10 had built up
+# uv cache prune runs monthly (systemd/vm-uv-prune.timer); root's cache was ~0.3 GB.

@@ -1,0 +1,11 @@
+# Monthly; Persistent runs a missed prune at the next boot.
+[Unit]
+Description=Monthly uv cache prune
+
+[Timer]
+OnCalendar=monthly
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
