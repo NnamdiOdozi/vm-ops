@@ -37,3 +37,10 @@ exclude_newer = "3 days"
 journal_max_use = "500M"      # systemd journal cap; it had grown to 1.7 GB
 snap_retain = 2               # old snap versions kept for rollback (Ubuntu default 3); 10 had built up
 # uv cache prune runs monthly (systemd/vm-uv-prune.timer); root's cache was ~0.3 GB.
+
+[cockpit]
+# Cockpit web console, ONLY on the tailnet (cockpit.sh, 2026-12-25). Log in with an Ubuntu user's
+# password. Set enabled = false to stop install.sh managing it (it does not uninstall).
+enabled = true
+local_port = 9090            # Cockpit listens here on 127.0.0.1 only
+tailnet_https_port = 9443    # https://<tailnet name>:9443 (443 = AI Trivia, 8443 = admin dashboard)

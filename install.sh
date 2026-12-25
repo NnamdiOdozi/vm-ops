@@ -69,6 +69,9 @@ else
     echo "uv: added exclude-newer = \"$EXCLUDE_NEWER\" to $UV_CONF"
 fi
 
+# Cockpit, tailnet-only ([cockpit] in config.toml). Before the SMTP check: it sends no email.
+bash "$INSTALL_DIR/cockpit.sh" "$ETC_DIR/config.toml"
+
 if [ ! -f "$ETC_DIR/smtp.env" ]; then
     echo "Next: create $ETC_DIR/smtp.env with SMTP_USER and SMTP_PASSWORD (see README), then rerun."
     echo "The timer is NOT enabled yet, because without credentials every alert would fail."
