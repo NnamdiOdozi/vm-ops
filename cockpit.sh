@@ -30,6 +30,13 @@ if route is not None and route != {"Handlers": {"/": {"Proxy": ours}}}:
     sys.exit(f"cockpit: tailnet port {port} already serves {route}; pick another tailnet_https_port")
 ' "$HOST" "$HTTPS_PORT" "http://127.0.0.1:$LOCAL_PORT"
 
+# Refuse if another program already listens on the local port (2026-12-25: Prometheus held 9090,
+# Cockpit's default, and the socket failed after installing). Cockpit itself may hold it on a rerun.
+holder="$(ss -ltnpH "sport = :$LOCAL_PORT" | grep -o 'users:(("[^"]*' | cut -d'"' -f2 | sort -u | grep -vx -e systemd -e cockpit-ws || true)"
+if [ -n "$holder" ]; then
+    echo "cockpit: port $LOCAL_PORT is already used by $holder; set another local_port in $CONF"; exit 1
+fi
+
 dpkg -s cockpit >/dev/null 2>&1 || apt-get install -y --no-install-recommends cockpit
 
 # Listen on this machine only. "ListenStream=" first clears Cockpit's default (all addresses).
